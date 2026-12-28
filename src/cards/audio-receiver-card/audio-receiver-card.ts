@@ -34,6 +34,9 @@ const OFF_IS_PROBLEM = ["running", "connectivity", "power", "plug"];
 const VOLUME_HOLD_MS = 6000;
 /** How long after the press a receiver counts as shutting down at most. */
 const SHUTDOWN_MAX_MS = 120_000;
+/** Text that doesn't fit scrolls to its end and back, with a pause on both sides. */
+const SCROLL_PX_PER_S = 30;
+const SCROLL_PAUSE_MS = 2000;
 /** Lowest signal for 2, 3 and 4 bars. Anything weaker is 1 bar. */
 const SIGNAL_LEVELS_DBM = [-75, -67, -55];
 const SIGNAL_LEVELS_PERCENT = [25, 50, 75];
@@ -54,6 +57,11 @@ export class AudioReceiverCard extends LitElement {
   private _volumeTimer?: number;
   private _volumeBefore?: string;
   private _shutdownTimer?: number;
+  private _scroll?: Animation;
+  /** Text and distance of the running scroll, so that updates don't restart it. */
+  private _scrollKey = "";
+  private _observedLine?: Element;
+  private _lineObserver = new ResizeObserver(() => this._updateScroll());
 
   public static getConfigElement() {
     return document.createElement(`${AUDIO_RECEIVER_CARD_NAME}-editor`);
@@ -83,8 +91,16 @@ export class AudioReceiverCard extends LitElement {
     return { columns: 12, rows: 2, min_columns: 6, min_rows: 2 };
   }
 
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this.requestUpdate();
+  }
+
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._lineObserver.disconnect();
+    this._stopScroll();
+    this._observedLine = undefined;
     this._releaseVolume();
     window.clearTimeout(this._shutdownTimer);
   }
@@ -98,6 +114,17 @@ export class AudioReceiverCard extends LitElement {
     ) {
       this._releaseVolume();
     }
+  }
+
+  protected updated(): void {
+    const line = this.renderRoot.querySelector(".secondary") ?? undefined;
+    if (line !== this._observedLine) {
+      this._lineObserver.disconnect();
+      this._stopScroll();
+      if (line) this._lineObserver.observe(line);
+      this._observedLine = line;
+    }
+    this._updateScroll();
   }
 
   protected render() {
@@ -120,9 +147,11 @@ export class AudioReceiverCard extends LitElement {
           ${this._renderPower(shuttingDown)}
           <div class="info">
             <span class="primary">${name}</span>
-            <span class="secondary"
-              >${shuttingDown ? this._t("shutting_down") : this._secondary(online, playing)}</span
-            >
+            <div class="secondary">
+              <span
+                >${shuttingDown ? this._t("shutting_down") : this._secondary(online, playing)}</span
+              >
+            </div>
           </div>
           ${online && !shuttingDown ? this._renderSignal() : nothing}
           ${this._renderIcon(
@@ -285,6 +314,44 @@ export class AudioReceiverCard extends LitElement {
     `;
   }
 
+  // --- Scrolling text -------------------------------------------------------
+
+  private _updateScroll(): void {
+    const line = this._observedLine as HTMLElement | undefined;
+    const text = line?.querySelector("span");
+    if (!line || !text) return;
+    const distance = line.clientWidth ? text.offsetWidth - line.clientWidth : 0;
+    if (distance <= 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      this._stopScroll();
+      return;
+    }
+    const key = `${distance} ${text.textContent}`;
+    if (key === this._scrollKey) return;
+    this._stopScroll();
+    this._scrollKey = key;
+    line.classList.add("scrolling");
+    const duration = 2 * SCROLL_PAUSE_MS + (distance / SCROLL_PX_PER_S) * 1000;
+    const pause = SCROLL_PAUSE_MS / duration;
+    const start = "translateX(0)";
+    const end = `translateX(${-distance}px)`;
+    this._scroll = text.animate(
+      [
+        { transform: start, offset: 0 },
+        { transform: start, offset: pause },
+        { transform: end, offset: 1 - pause },
+        { transform: end, offset: 1 },
+      ],
+      { duration, iterations: Infinity, direction: "alternate" },
+    );
+  }
+
+  private _stopScroll(): void {
+    this._scroll?.cancel();
+    this._scroll = undefined;
+    this._scrollKey = "";
+    this._observedLine?.classList.remove("scrolling");
+  }
+
   // --- Volume ---------------------------------------------------------------
 
   private _volumeRange(volume?: HassEntity) {
@@ -438,6 +505,8 @@ export class AudioReceiverCard extends LitElement {
     .info {
       flex: 1;
       min-width: 0;
+      /* A long title must not widen the card inside grid or expander cards. */
+      contain: inline-size;
       display: flex;
       flex-direction: column;
     }
@@ -460,6 +529,12 @@ export class AudioReceiverCard extends LitElement {
       line-height: var(--mush-card-secondary-line-height, 16px);
       letter-spacing: var(--mush-card-secondary-letter-spacing, 0.4px);
       color: var(--mush-card-secondary-color, var(--primary-text-color));
+    }
+    .scrolling {
+      text-overflow: clip;
+    }
+    .scrolling span {
+      display: inline-block;
     }
     .shape {
       flex: none;
