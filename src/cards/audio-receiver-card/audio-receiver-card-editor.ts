@@ -21,6 +21,7 @@ const SCHEMA = [
     name: "power_entity",
     selector: { entity: { domain: ["switch", "input_boolean", "light"] } },
   },
+  { name: "shutdown_entity", selector: { entity: { domain: ["button", "input_button"] } } },
   { name: "confirm_power_off", default: true, selector: { boolean: {} } },
   {
     name: "problem_entities",

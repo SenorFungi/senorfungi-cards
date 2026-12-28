@@ -15,6 +15,8 @@ export interface AudioReceiverCardConfig extends LovelaceCardConfig {
   artist_entity?: string;
   volume_entity?: string;
   power_entity?: string;
+  /** Button that shuts the receiver down. Its last press marks "Shutting down". */
+  shutdown_entity?: string;
   /** Ask before turning the power off. Default: true */
   confirm_power_off?: boolean;
   /** Binary sensors that show a red status when they report a problem. */
@@ -28,6 +30,8 @@ const NO_VALUE = ["unavailable", "unknown", ""];
 const OFF_IS_PROBLEM = ["running", "connectivity", "power", "plug"];
 /** How long to show a chosen volume while waiting for the entity to follow. */
 const VOLUME_HOLD_MS = 6000;
+/** How long after the press a receiver counts as shutting down at most. */
+const SHUTDOWN_MAX_MS = 120_000;
 
 registerCustomCard({
   type: AUDIO_RECEIVER_CARD_NAME,
@@ -44,6 +48,7 @@ export class AudioReceiverCard extends LitElement {
   @state() private _dragging = false;
   private _volumeTimer?: number;
   private _volumeBefore?: string;
+  private _shutdownTimer?: number;
 
   public static getConfigElement() {
     return document.createElement(`${AUDIO_RECEIVER_CARD_NAME}-editor`);
@@ -76,6 +81,7 @@ export class AudioReceiverCard extends LitElement {
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     this._releaseVolume();
+    window.clearTimeout(this._shutdownTimer);
   }
 
   protected willUpdate(): void {
@@ -98,16 +104,20 @@ export class AudioReceiverCard extends LitElement {
       >`;
     }
     const online = onlineState.state === "on";
-    const playing = online && this._state(this._config.playing_entity)?.state === "on";
+    const shuttingDown = this._isShuttingDown(onlineState);
+    const playing =
+      online && !shuttingDown && this._state(this._config.playing_entity)?.state === "on";
     const name = this._config.name || onlineState.attributes.friendly_name || onlineState.entity_id;
 
     return html`
       <ha-card>
         <div class="row">
-          ${this._renderPower()}
+          ${this._renderPower(shuttingDown)}
           <div class="info">
             <span class="primary">${name}</span>
-            <span class="secondary">${this._secondary(online, playing)}</span>
+            <span class="secondary"
+              >${shuttingDown ? this._t("shutting_down") : this._secondary(online, playing)}</span
+            >
           </div>
           ${this._renderIcon(
             online ? "mdi:lan-connect" : "mdi:lan-disconnect",
@@ -115,7 +125,7 @@ export class AudioReceiverCard extends LitElement {
             this._t(online ? "connected" : "not_connected"),
             this._config.online_entity,
           )}
-          ${online ? this._renderStatus() : nothing}
+          ${online && !shuttingDown ? this._renderStatus() : nothing}
         </div>
         ${playing ? this._renderVolume() : nothing}
       </ha-card>
@@ -134,17 +144,42 @@ export class AudioReceiverCard extends LitElement {
     return parts.length ? parts.join(" · ") : this._t("playing");
   }
 
-  private _renderPower() {
+  /**
+   * True from the press of the shutdown button until the power goes off or the
+   * receiver is back, at most SHUTDOWN_MAX_MS.
+   */
+  private _isShuttingDown(onlineState: HassEntity): boolean {
+    window.clearTimeout(this._shutdownTimer);
+    const pressed = Date.parse(this._state(this._config!.shutdown_entity)?.state ?? "");
+    if (Number.isNaN(pressed)) return false;
+    const left = pressed + SHUTDOWN_MAX_MS - Date.now();
+    if (left <= 0) return false;
+    const power = this._state(this._config!.power_entity);
+    if (power && (power.state !== "on" || Date.parse(power.last_changed) > pressed)) return false;
+    if (onlineState.state === "on" && Date.parse(onlineState.last_changed) > pressed) return false;
+    this._shutdownTimer = window.setTimeout(() => this.requestUpdate(), left + 100);
+    return true;
+  }
+
+  private _renderPower(shuttingDown: boolean) {
     const id = this._config!.power_entity;
     if (!id) return nothing;
     const power = this._state(id);
     const available = power !== undefined && !NO_VALUE.includes(power.state);
     const on = power?.state === "on";
-    const label = this._t(!available ? "power_unavailable" : on ? "turn_off" : "turn_on");
+    const label = this._t(
+      shuttingDown
+        ? "shutting_down"
+        : !available
+          ? "power_unavailable"
+          : on
+            ? "turn_off"
+            : "turn_on",
+    );
     return html`
       <button
-        class="shape ${on ? "green" : "disabled"}"
-        ?disabled=${!available}
+        class="shape ${shuttingDown ? "orange busy" : on ? "green" : "disabled"}"
+        ?disabled=${!available || shuttingDown}
         title=${label}
         aria-label=${label}
         @click=${this._togglePower}
@@ -424,6 +459,9 @@ export class AudioReceiverCard extends LitElement {
     .shape:disabled {
       cursor: default;
       opacity: 0.6;
+    }
+    .shape.busy {
+      opacity: 1;
     }
     .shape:focus-visible,
     .slider:focus-visible {

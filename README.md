@@ -43,21 +43,22 @@ warning_entities:
   - binary_sensor.receiver_throttled
 ```
 
-| Option                          | What it does                                                                                      |
-| ------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `online_entity`                 | **Required.** Binary sensor, on = connected                                                       |
-| `name`                          | Default: the name of `online_entity`                                                              |
-| `playing_entity`                | Binary sensor, on = playing                                                                       |
-| `title_entity`, `artist_entity` | Sensors, shown while playing                                                                      |
-| `volume_entity`                 | Shown while playing. A `number` or `input_number` gives a slider, a `sensor` only shows the value |
-| `power_entity`                  | Switch for the power supply. Without it there is no power button                                  |
-| `confirm_power_off`             | Ask before turning off. Default: `true`                                                           |
-| `problem_entities`              | Binary sensors that turn the status icon red                                                      |
-| `warning_entities`              | Binary sensors that turn it orange                                                                |
+| Option                          | What it does                                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `online_entity`                 | **Required.** Binary sensor, on = connected                                                                                           |
+| `name`                          | Default: the name of `online_entity`                                                                                                  |
+| `playing_entity`                | Binary sensor, on = playing                                                                                                           |
+| `title_entity`, `artist_entity` | Sensors, shown while playing                                                                                                          |
+| `volume_entity`                 | Shown while playing. A `number` or `input_number` gives a slider, a `sensor` only shows the value                                     |
+| `power_entity`                  | Switch for the power supply. Without it there is no power button                                                                      |
+| `shutdown_entity`               | Button that shuts the receiver down. After a press the card shows "Shutting down …" until the power goes off, for two minutes at most |
+| `confirm_power_off`             | Ask before turning off. Default: `true`                                                                                               |
+| `problem_entities`              | Binary sensors that turn the status icon red                                                                                          |
+| `warning_entities`              | Binary sensors that turn it orange                                                                                                    |
 
 "On" counts as a problem. For the device classes `running`, `connectivity`, `power` and `plug` it is "off". Tap the status icon to open the entity behind it.
 
-The power button switches the entity directly. It doesn't shut down the device first.
+The power button switches the entity directly. It doesn't shut down the device first. For a clean shutdown, use a template switch as `power_entity` whose turn-off action presses the shutdown button, waits, and then turns the plug off. With `shutdown_entity` set, the card shows that this is going on. The card never presses that button itself.
 
 ### Matter pairing card
 
