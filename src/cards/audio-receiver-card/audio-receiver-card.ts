@@ -14,6 +14,8 @@ export interface AudioReceiverCardConfig extends LovelaceCardConfig {
   title_entity?: string;
   artist_entity?: string;
   volume_entity?: string;
+  /** Wi-Fi signal in dBm or %, for receivers on Wi-Fi. */
+  signal_entity?: string;
   power_entity?: string;
   /** Button that shuts the receiver down. Its last press marks "Shutting down". */
   shutdown_entity?: string;
@@ -32,6 +34,9 @@ const OFF_IS_PROBLEM = ["running", "connectivity", "power", "plug"];
 const VOLUME_HOLD_MS = 6000;
 /** How long after the press a receiver counts as shutting down at most. */
 const SHUTDOWN_MAX_MS = 120_000;
+/** Lowest signal for 2, 3 and 4 bars. Anything weaker is 1 bar. */
+const SIGNAL_LEVELS_DBM = [-75, -67, -55];
+const SIGNAL_LEVELS_PERCENT = [25, 50, 75];
 
 registerCustomCard({
   type: AUDIO_RECEIVER_CARD_NAME,
@@ -119,6 +124,7 @@ export class AudioReceiverCard extends LitElement {
               >${shuttingDown ? this._t("shutting_down") : this._secondary(online, playing)}</span
             >
           </div>
+          ${online && !shuttingDown ? this._renderSignal() : nothing}
           ${this._renderIcon(
             online ? "mdi:lan-connect" : "mdi:lan-disconnect",
             online ? "blue" : "disabled",
@@ -185,6 +191,27 @@ export class AudioReceiverCard extends LitElement {
         @click=${this._togglePower}
       >
         <ha-icon icon=${available ? "mdi:power" : "mdi:power-plug-off"}></ha-icon>
+      </button>
+    `;
+  }
+
+  private _renderSignal() {
+    const signal = this._state(this._config!.signal_entity);
+    if (!signal || NO_VALUE.includes(signal.state)) return nothing;
+    const value = Number(signal.state);
+    if (!Number.isFinite(value)) return nothing;
+    const unit = signal.attributes.unit_of_measurement ?? "dBm";
+    const levels = unit === "%" ? SIGNAL_LEVELS_PERCENT : SIGNAL_LEVELS_DBM;
+    const bars = 1 + levels.filter((level) => value >= level).length;
+    const label = `${this._t("signal")}: ${signal.state} ${unit}`;
+    return html`
+      <button
+        class="signal ${bars === 1 ? "orange" : "blue"}"
+        title=${label}
+        aria-label=${label}
+        @click=${() => this._moreInfo(signal.entity_id)}
+      >
+        ${[1, 2, 3, 4].map((bar) => html`<span class=${bar <= bars ? "lit" : ""}></span>`)}
       </button>
     `;
   }
@@ -464,9 +491,42 @@ export class AudioReceiverCard extends LitElement {
       opacity: 1;
     }
     .shape:focus-visible,
+    .signal:focus-visible,
     .slider:focus-visible {
       outline: 2px solid var(--primary-color);
       outline-offset: -2px;
+    }
+    .signal {
+      flex: none;
+      box-sizing: border-box;
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: var(--icon-size);
+      margin: 0;
+      padding: 10px 2px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .signal span {
+      width: 4px;
+      height: 25%;
+      border-radius: 1px;
+      background-color: rgba(var(--color), 0.2);
+    }
+    .signal span:nth-child(2) {
+      height: 50%;
+    }
+    .signal span:nth-child(3) {
+      height: 75%;
+    }
+    .signal span:nth-child(4) {
+      height: 100%;
+    }
+    .signal .lit {
+      background-color: rgb(var(--color));
     }
     .blue {
       --color: var(--blue);

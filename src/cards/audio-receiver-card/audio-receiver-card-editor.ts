@@ -17,6 +17,7 @@ const SCHEMA = [
     name: "volume_entity",
     selector: { entity: { domain: ["number", "input_number", "sensor"] } },
   },
+  { name: "signal_entity", selector: SENSOR },
   {
     name: "power_entity",
     selector: { entity: { domain: ["switch", "input_boolean", "light"] } },

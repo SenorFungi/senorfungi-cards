@@ -26,7 +26,7 @@ name: Outside
 
 ### Audio receiver card
 
-One card per audio receiver, for example a Raspberry Pi with AirPlay. On the left the power button, in the center what is playing with a volume slider, on the right the connection and one status icon. It looks like the Mushroom cards and picks up their theme variables, but doesn't need them.
+One card per audio receiver, for example a Raspberry Pi with AirPlay. On the left the power button, in the center what is playing with a volume slider, on the right the Wi-Fi signal, the connection and one status icon. It looks like the Mushroom cards and picks up their theme variables, but doesn't need them.
 
 ```yaml
 type: custom:senorfungi-audio-receiver-card
@@ -36,6 +36,7 @@ playing_entity: binary_sensor.receiver_playing
 title_entity: sensor.receiver_title
 artist_entity: sensor.receiver_artist
 volume_entity: number.receiver_volume
+signal_entity: sensor.receiver_wifi_signal
 power_entity: switch.receiver_plug
 problem_entities:
   - binary_sensor.receiver_undervoltage
@@ -43,18 +44,19 @@ warning_entities:
   - binary_sensor.receiver_throttled
 ```
 
-| Option                          | What it does                                                                                                                          |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `online_entity`                 | **Required.** Binary sensor, on = connected                                                                                           |
-| `name`                          | Default: the name of `online_entity`                                                                                                  |
-| `playing_entity`                | Binary sensor, on = playing                                                                                                           |
-| `title_entity`, `artist_entity` | Sensors, shown while playing                                                                                                          |
-| `volume_entity`                 | Shown while playing. A `number` or `input_number` gives a slider, a `sensor` only shows the value                                     |
-| `power_entity`                  | Switch for the power supply. Without it there is no power button                                                                      |
-| `shutdown_entity`               | Button that shuts the receiver down. After a press the card shows "Shutting down …" until the power goes off, for two minutes at most |
-| `confirm_power_off`             | Ask before turning off. Default: `true`                                                                                               |
-| `problem_entities`              | Binary sensors that turn the status icon red                                                                                          |
-| `warning_entities`              | Binary sensors that turn it orange                                                                                                    |
+| Option                          | What it does                                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `online_entity`                 | **Required.** Binary sensor, on = connected                                                                                                                                                            |
+| `name`                          | Default: the name of `online_entity`                                                                                                                                                                   |
+| `playing_entity`                | Binary sensor, on = playing                                                                                                                                                                            |
+| `title_entity`, `artist_entity` | Sensors, shown while playing                                                                                                                                                                           |
+| `volume_entity`                 | Shown while playing. A `number` or `input_number` gives a slider, a `sensor` only shows the value                                                                                                      |
+| `signal_entity`                 | Wi-Fi signal in dBm or %, shown as four bars while connected. Leave it out for receivers on a cable. One bar is orange                                                                                 |
+| `power_entity`                  | Switch for the power supply. Without it there is no power button                                                                                                                                       |
+| `shutdown_entity`               | Button that shuts the receiver down. After a press the card shows "Shutting down …" until the power goes off, for two minutes at most. The button entity must stay available while the receiver is off |
+| `confirm_power_off`             | Ask before turning off. Default: `true`                                                                                                                                                                |
+| `problem_entities`              | Binary sensors that turn the status icon red                                                                                                                                                           |
+| `warning_entities`              | Binary sensors that turn it orange                                                                                                                                                                     |
 
 "On" counts as a problem. For the device classes `running`, `connectivity`, `power` and `plug` it is "off". Tap the status icon to open the entity behind it.
 
