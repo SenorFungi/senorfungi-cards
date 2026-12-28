@@ -14,6 +14,7 @@ HACS adds the resource `/hacsfiles/senorfungi-cards/senorfungi-cards.js` for you
 
 | Card           | Type                                    | What it does                                                             |
 | -------------- | --------------------------------------- | ------------------------------------------------------------------------ |
+| Audio receiver | `custom:senorfungi-audio-receiver-card` | Shows what an audio receiver plays, with volume, power and status        |
 | Hello          | `custom:senorfungi-hello-card`          | Example card: shows the name and state of an entity                      |
 | Matter pairing | `custom:senorfungi-matter-pairing-card` | Pairs a new Matter device by setup code, over Home Assistant's Bluetooth |
 
@@ -22,6 +23,41 @@ type: custom:senorfungi-hello-card
 entity: sensor.outdoor_temperature
 name: Outside
 ```
+
+### Audio receiver card
+
+One card per audio receiver, for example a Raspberry Pi with AirPlay. On the left the power button, in the center what is playing with a volume slider, on the right the connection and one status icon. It looks like the Mushroom cards and picks up their theme variables, but doesn't need them.
+
+```yaml
+type: custom:senorfungi-audio-receiver-card
+name: Living room
+online_entity: binary_sensor.receiver_online
+playing_entity: binary_sensor.receiver_playing
+title_entity: sensor.receiver_title
+artist_entity: sensor.receiver_artist
+volume_entity: number.receiver_volume
+power_entity: switch.receiver_plug
+problem_entities:
+  - binary_sensor.receiver_undervoltage
+warning_entities:
+  - binary_sensor.receiver_throttled
+```
+
+| Option                          | What it does                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `online_entity`                 | **Required.** Binary sensor, on = connected                                                       |
+| `name`                          | Default: the name of `online_entity`                                                              |
+| `playing_entity`                | Binary sensor, on = playing                                                                       |
+| `title_entity`, `artist_entity` | Sensors, shown while playing                                                                      |
+| `volume_entity`                 | Shown while playing. A `number` or `input_number` gives a slider, a `sensor` only shows the value |
+| `power_entity`                  | Switch for the power supply. Without it there is no power button                                  |
+| `confirm_power_off`             | Ask before turning off. Default: `true`                                                           |
+| `problem_entities`              | Binary sensors that turn the status icon red                                                      |
+| `warning_entities`              | Binary sensors that turn it orange                                                                |
+
+"On" counts as a problem. For the device classes `running`, `connectivity`, `power` and `plug` it is "off". Tap the status icon to open the entity behind it.
+
+The power button switches the entity directly. It doesn't shut down the device first.
 
 ### Matter pairing card
 
