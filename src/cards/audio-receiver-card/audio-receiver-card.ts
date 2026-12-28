@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { HassEntity, HomeAssistant, LovelaceCardConfig } from "../../shared/types";
 import { registerCustomCard } from "../../shared/register";
+import { startScroll, stopScroll } from "../../shared/text-scroll";
 import { t, type TextKey } from "./translations";
 import "./audio-receiver-card-editor";
 
@@ -34,9 +35,6 @@ const OFF_IS_PROBLEM = ["running", "connectivity", "power", "plug"];
 const VOLUME_HOLD_MS = 6000;
 /** How long after the press a receiver counts as shutting down at most. */
 const SHUTDOWN_MAX_MS = 120_000;
-/** Text that doesn't fit scrolls to its end and back, with a pause on both sides. */
-const SCROLL_PX_PER_S = 30;
-const SCROLL_PAUSE_MS = 2000;
 /** Lowest signal for 2, 3 and 4 bars. Anything weaker is 1 bar. */
 const SIGNAL_LEVELS_DBM = [-75, -67, -55];
 const SIGNAL_LEVELS_PERCENT = [25, 50, 75];
@@ -57,9 +55,8 @@ export class AudioReceiverCard extends LitElement {
   private _volumeTimer?: number;
   private _volumeBefore?: string;
   private _shutdownTimer?: number;
-  private _scroll?: Animation;
-  /** Text and distance of the running scroll, so that updates don't restart it. */
-  private _scrollKey = "";
+  /** The running scroll, so that updates don't restart it. */
+  private _scroll?: { element: HTMLElement; text: string; distance: number };
   private _observedLine?: Element;
   private _lineObserver = new ResizeObserver(() => this._updateScroll());
 
@@ -318,37 +315,24 @@ export class AudioReceiverCard extends LitElement {
 
   private _updateScroll(): void {
     const line = this._observedLine as HTMLElement | undefined;
-    const text = line?.querySelector("span");
-    if (!line || !text) return;
-    const distance = line.clientWidth ? text.offsetWidth - line.clientWidth : 0;
+    const element = line?.querySelector("span");
+    if (!line || !element) return;
+    const text = element.textContent ?? "";
+    const distance = line.clientWidth ? element.offsetWidth - line.clientWidth : 0;
     if (distance <= 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       this._stopScroll();
       return;
     }
-    const key = `${distance} ${text.textContent}`;
-    if (key === this._scrollKey) return;
+    if (this._scroll?.text === text && this._scroll.distance === distance) return;
     this._stopScroll();
-    this._scrollKey = key;
     line.classList.add("scrolling");
-    const duration = 2 * SCROLL_PAUSE_MS + (distance / SCROLL_PX_PER_S) * 1000;
-    const pause = SCROLL_PAUSE_MS / duration;
-    const start = "translateX(0)";
-    const end = `translateX(${-distance}px)`;
-    this._scroll = text.animate(
-      [
-        { transform: start, offset: 0 },
-        { transform: start, offset: pause },
-        { transform: end, offset: 1 - pause },
-        { transform: end, offset: 1 },
-      ],
-      { duration, iterations: Infinity, direction: "alternate" },
-    );
+    startScroll(element, text, distance);
+    this._scroll = { element, text, distance };
   }
 
   private _stopScroll(): void {
-    this._scroll?.cancel();
+    if (this._scroll) stopScroll(this._scroll.element, this._scroll.text);
     this._scroll = undefined;
-    this._scrollKey = "";
     this._observedLine?.classList.remove("scrolling");
   }
 

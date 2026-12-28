@@ -26,7 +26,7 @@ name: Outside
 
 ### Audio receiver card
 
-One card per audio receiver, for example a Raspberry Pi with AirPlay. On the left the power button, in the center what is playing with a volume slider, on the right the Wi-Fi signal, the connection and one status icon. It looks like the Mushroom cards and picks up their theme variables, but doesn't need them. A title that doesn't fit scrolls to its end and back, unless the device is set to reduce motion.
+One card per audio receiver, for example a Raspberry Pi with AirPlay. On the left the power button, in the center what is playing with a volume slider, on the right the Wi-Fi signal, the connection and one status icon. It looks like the Mushroom cards and picks up their theme variables, but doesn't need them. A title that doesn't fit scrolls to its end and back, unless the device is set to reduce motion. Cards that show the same title scroll in step.
 
 ```yaml
 type: custom:senorfungi-audio-receiver-card

@@ -3,7 +3,7 @@ import "./cards/audio-receiver-card/audio-receiver-card";
 import "./cards/hello-card/hello-card";
 import "./cards/matter-pairing-card/matter-pairing-card";
 
-const VERSION = "0.6.0";
+const VERSION = "0.6.1";
 
 console.info(
   `%c SENORFUNGI-CARDS %c ${VERSION} `,
